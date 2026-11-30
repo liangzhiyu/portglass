@@ -15,6 +15,8 @@ Built in Go with [MyGo](https://github.com/egoist/mygo).
 
 ![PortGlass in dark mode](docs/screenshot-dark.png)
 
+![PortGlass demo](docs/demo.gif)
+
 Screenshots are rendered by the app's UI renderer with clearly labeled sample data. The listening bar, navigation selection and direction toggle use MyGo Glass background blur, refraction and highlight shaders, Metal-accelerated on macOS. See [DESIGN.md](docs/DESIGN.md) for design notes.
 
 ## Quick Start
