@@ -1,6 +1,25 @@
 # PortGlass interface
 
-The interface was revised after the first version felt flat and overly boxed in. The new layout moves port and interface controls into a floating capture bar, leaves navigation in a narrow sidebar, and gives requests and their payloads a consistent reading hierarchy.
+PortGlass uses a native MyGo title bar and two resizable panes. The capture target and session state stay visible while the user moves between requests.
+
+## Layout
+
+- The 56-point title bar holds the port field, interface selector and start or stop action in a centered glass capsule. Sample data, export and appearance controls sit at the right. Authorization and capture errors appear directly below the controls.
+- The stream pane groups search, protocol counts and a newest-first list. Each exchange has a method, path and status on the first line, then its endpoint, timestamp and duration or byte count. The inspector follows the visible selection as filters change.
+- The divider supports dragging and arrow keys. Its default position is 360 points in wide windows and 320 in compact windows. The user's choice is saved between sessions, bounded to 270–520 points.
+- The inspector shows the full endpoints, status, time and size above the payload. Direction, format and copy controls share a toolbar. When the inspector is narrower than 560 points, the direction control gets its own row.
+- Body, Raw and Hex use a selectable, searchable editor. Headers shows selectable field names and values in the order stored with the exchange. Repeated names have individual rows. Command-F filters the table and Copy includes the complete headers for the selected direction.
+- The footer reports the session's record and packet counts, kernel drops and history evictions. Demo sessions are explicitly labeled.
+
+## Appearance
+
+The porcelain and graphite palettes use opaque surfaces for traffic and code. The capture capsule samples the window backdrop through MyGo Glass. Increase Contrast and Reduce Transparency select solid controls. The app uses MyGo's keyboard focus, accessibility labels and reduced-motion preferences.
+
+Method and status badges carry text as well as color. The active row also has a leading selection bar. Muted metadata uses a monospaced font to keep timestamps and sizes aligned.
+
+## Verification
+
+`TestVisualLayouts` renders 1380 × 860 and 1100 × 680 windows in both appearances. The interaction tests cover search, protocol selection, direction and format switching, header filtering and copying, focus, splitter bounds, layout persistence and high contrast.
 
 ## GitHub references
 
@@ -8,16 +27,3 @@ The interface was revised after the first version felt flat and overly boxed in.
 - [kean/Pulse](https://github.com/kean/Pulse): reference for the network inspector's separation of capture/navigation, request selection and readable details. No source or images were copied into the application.
 - [SohrabZ/swiftui-macos-app](https://github.com/SohrabZ/swiftui-macos-app): reference for light/dark shell consistency and limiting glass to interface chrome. Its screenshots and documentation were inspected; no source or images were copied into the application.
 - [Lucide](https://github.com/lucide-icons/lucide): embedded icon assets, pinned to the commit documented in THIRD_PARTY.md.
-
-## Material and layout
-
-- Glass belongs on controls: capture bar, primary action, selected navigation and direction selection. Response text is on a solid, readable surface.
-- The opaque in-window color field provides a predictable backdrop for refraction. Mixing the shader's transparent render target with OS vibrancy produced a gray veil in the light appearance, so the window does not layer those two systems.
-- Borders, spacing, typography, muted metadata and code colors share a light/dark palette. Content color is reserved for method, status, selection and the primary action.
-- The compact layout keeps port selection, capture, search, export, format selection and the code editor visible at 1100 × 680.
-- The interface uses real buttons and radio groups with keyboard focus and accessibility labels. Increase Contrast and Reduce Transparency select solid controls; Reduce Motion is honored by MyGo's control animations.
-- No decorative loop animation runs while idle. The framework redraws after input or new traffic. Incoming capture events are batched before reaching the interface.
-
-## Verification
-
-Wide and compact light/dark layouts are rendered by `TestVisualLayouts`. Interaction checks cover protocol navigation, body/header/raw selection, copying, search, theme selection, invalid ports and compact control bounds. A native window was also inspected with macOS accessibility and screenshots. Metal frame logging confirmed the GPU rendering path; the approximately 1 ms second static frame is an observation, not a sustained frame-rate or heavy-traffic benchmark.

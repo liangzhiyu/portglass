@@ -15,9 +15,11 @@ Built in Go with [MyGo](https://github.com/egoist/mygo).
 
 ![PortGlass in dark mode](docs/screenshot-dark.png)
 
-![PortGlass demo](docs/demo.gif)
+The screenshots show the built-in sample session. Set capture targets in the glass title bar, filter the stream on the left, and drag the divider to make room for a payload. The Headers view shows each field and value on its own row. [Design notes](docs/DESIGN.md)
 
-Screenshots are rendered by the app's UI renderer with clearly labeled sample data. The listening bar, navigation selection and direction toggle use MyGo Glass background blur, refraction and highlight shaders, Metal-accelerated on macOS. See [DESIGN.md](docs/DESIGN.md) for design notes.
+**v0.1.0 demo**
+
+![PortGlass v0.1.0 demo](docs/demo.gif)
 
 ## Quick Start
 
@@ -56,7 +58,7 @@ The UI runs as a normal user. On Start, a separate capture process in the same a
 
 ## 中文说明
 
-输入端口，查看经过它的请求与返回。PortGlass 将类似 `ngrep` 的被动抓包放进一个原生 Mac 窗口：浮动玻璃监听栏、实时流量列表、可搜索的请求与响应详情。
+PortGlass 将类似 `ngrep` 的被动抓包放进原生 Mac 窗口。在标题栏输入端口，在左栏筛选流量，拖动分隔线即可为右侧的请求头和正文腾出空间。
 
 ## 下载与使用
 

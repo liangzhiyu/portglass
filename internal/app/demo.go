@@ -2,34 +2,69 @@ package app
 
 import (
 	"fmt"
-	"github.com/liangzhiyu/portglass/internal/traffic"
+	"net/http"
 	"time"
+
+	"github.com/liangzhiyu/portglass/internal/traffic"
 )
 
-// Demonstration data is opt-in and always visibly labeled. It is never mixed
-// with captured traffic: starting a capture clears the demonstration session.
+// A demo replaces the current history. Starting a capture clears it.
 func (a *App) loadDemo() {
 	if a.running || a.busy {
 		return
 	}
 	a.clear()
 	a.demo = true
-	a.notice = "示例会话 · 以下内容为演示数据"
-	a.side = 1
-	paths := []string{"/api/health", "/api/projects", "/api/projects/portglass", "/api/events", "/api/settings", "/api/metrics", "/api/projects/portglass"}
-	for i, path := range paths {
-		body := []byte("{\"status\":\"ok\"}")
-		if i == 6 {
-			body = []byte("{\n  \"id\": \"portglass\",\n  \"name\": \"PortGlass\",\n  \"status\": \"listening\",\n  \"interface\": \"lo0\",\n  \"ports\": [7010, 8080],\n  \"capture\": {\n    \"protocol\": \"HTTP/1.1\",\n    \"requests\": 128,\n    \"dropped\": 0\n  },\n  \"message\": \"让每一次请求，都清晰可见。\"\n}")
+	a.errorText, a.notice = "", ""
+	a.query, a.protocol, a.side, a.format = "", 0, 1, 0
+	a.headerSearch, a.findingHeaders = "", false
+	a.packets = 128
+	examples := []struct {
+		method, path string
+		status       int
+		ms           float64
+		body         string
+	}{
+		{"GET", "/api/health", 200, 4.2, `{"status":"ok"}`},
+		{"TLS", "", 0, 0, ""},
+		{"GET", "/api/metrics", 200, 27, `{"window":"5m","requests":128}`},
+		{"DELETE", "/api/sessions/expired", 404, 9.8, `{"error":"session_not_found"}`},
+		{"PUT", "/api/settings/filters", 200, 18.2, `{"updated":true}`},
+		{"POST", "/api/events", 201, 21.4, `{"id":"evt_42","accepted":true}`},
+		{"GET", "/api/projects/portglass", 200, 30, `{
+  "id": "portglass",
+  "name": "PortGlass",
+  "status": "listening",
+  "interface": "lo0",
+  "ports": [7010, 8080],
+  "capture": {
+    "protocol": "HTTP/1.1",
+    "requests": 128,
+    "dropped": 0
+  }
+}`},
+	}
+	for i, example := range examples {
+		x := traffic.Exchange{ID: int64(i + 1), Time: time.Date(2026, 10, 29, 10, 42, 12+i, 0, time.Local),
+			Client: "127.0.0.1:53412", Server: "127.0.0.1:7010", Complete: true}
+		if example.method == "TLS" {
+			x.Protocol, x.Server, x.Client = "TLS", "127.0.0.1:8080", "127.0.0.1:53398"
+			x.Note = "示例 TLS 记录 · 加密字节"
+			record := []byte{0x17, 0x03, 0x03, 0x00, 0x06, 0x93, 0x47, 0xad, 0x82, 0x31, 0x67}
+			x.Response = traffic.Message{Body: record, Raw: record}
+		} else {
+			x.Protocol, x.Method, x.Path = "HTTP/1", example.method, example.path
+			x.Status, x.DurationMS = example.status, example.ms
+			x.Request = demoMessage(x.Method+" "+x.Path+" HTTP/1.1", "Host: localhost:7010\r\nAccept: application/json\r\n", "")
+			headers := fmt.Sprintf("Content-Type: application/json; charset=utf-8\r\nContent-Length: %d\r\nX-Request-Id: pg_demo_%03d\r\nCache-Control: no-store\r\n", len(example.body), x.ID)
+			x.Response = demoMessage(fmt.Sprintf("HTTP/1.1 %d %s", x.Status, http.StatusText(x.Status)), headers, example.body)
 		}
-		x := traffic.Exchange{ID: int64(i + 1), Time: time.Date(2026, 10, 29, 10, 42, 12+i, 0, time.Local), Client: "127.0.0.1:53412", Server: "127.0.0.1:7010", Protocol: "HTTP/1", Method: "GET", Path: path, Status: 200, DurationMS: float64(12 + i*3), Complete: true, Bytes: 242 + len(body)}
-		if i == 3 {
-			x.Method = "POST"
-			x.Status = 201
-		}
-		x.Request = traffic.Message{StartLine: x.Method + " " + path + " HTTP/1.1", Headers: "Host: localhost:7010\r\nAccept: application/json\r\nUser-Agent: PortGlass-Demo/1.0\r\n", Raw: []byte(x.Method + " " + path + " HTTP/1.1\r\nHost: localhost:7010\r\n\r\n")}
-		x.Response = traffic.Message{StartLine: "HTTP/1.1 200 OK", Headers: fmt.Sprintf("Content-Type: application/json; charset=utf-8\r\nContent-Length: %d\r\nX-Request-Id: pg_demo_00%d\r\n", len(body), i+1), Body: body, Raw: append([]byte("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"), body...)}
+		x.Bytes = len(x.Request.Raw) + len(x.Response.Raw)
 		a.upsert(x)
 	}
-	a.selected = 7
+	a.selected = a.entries[len(a.entries)-1].ID
+}
+
+func demoMessage(line, headers, body string) traffic.Message {
+	return traffic.Message{StartLine: line, Headers: headers, Body: []byte(body), Raw: []byte(line + "\r\n" + headers + "\r\n" + body)}
 }

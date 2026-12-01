@@ -34,6 +34,11 @@ type App struct {
 	selected               int64
 	protocol, side, format int
 	list                   ui.ListState
+	listWidth              float32 // Zero uses the default for the window width.
+	saveLayoutAt           time.Time
+	headerSearch           string
+	findingHeaders         bool
+	toast                  string
 	code                   *editor.State
 	codeText               string
 	appearance             int
@@ -45,7 +50,7 @@ func New() *App {
 	a.code = &editor.State{Buffer: editor.NewBuffer(""), ReadOnly: true, SoftWrap: true, NoScrollPastEnd: true, NoActiveLine: true, Label: "内容查看器"}
 	a.code.Font = ui.Font{Family: "monospace", Size: 13}
 	a.code.LineHeight = 1.65
-	a.loadConfig()
+	a.loadConfig(configPath())
 	return a
 }
 
@@ -59,7 +64,13 @@ func (a *App) Open(demo bool, screenshot string) {
 		TitleBarStyle: mygo.TitleBarHidden,
 		StateKey:      "main", Content: ui.View(a.view),
 	})
-	a.win.OnClosed(func() { a.Stop(); mygo.App.Quit() })
+	a.win.OnClosed(func() {
+		a.Stop()
+		if !a.saveLayoutAt.IsZero() {
+			a.saveConfig(configPath())
+		}
+		mygo.App.Quit()
+	})
 	if screenshot != "" {
 		go func() {
 			time.Sleep(2 * time.Second)
@@ -102,7 +113,7 @@ func (a *App) Start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	o := capture.Options{Interface: a.iface, Ports: a.ports}
-	a.saveConfig()
+	a.saveConfig(configPath())
 	go a.capture(ctx, o, ports, generation)
 }
 
@@ -302,7 +313,7 @@ func (a *App) export() {
 			if err != nil {
 				a.errorText = err.Error()
 			} else if path != "" {
-				a.notice = "会话已导出"
+				a.toast = "会话已导出"
 			}
 		})
 	}()
@@ -315,17 +326,24 @@ func configPath() string {
 	}
 	return filepath.Join(d, "PortGlass", "settings.json")
 }
-func (a *App) loadConfig() {
-	var c struct {
-		Ports, Interface string
-		Appearance       int
-	}
-	data, err := os.ReadFile(configPath())
+
+type settings struct {
+	Ports, Interface string
+	Appearance       int
+	ListWidth        float32 `json:",omitempty"`
+}
+
+func (a *App) loadConfig(path string) {
+	var c settings
+	data, err := os.ReadFile(path)
 	if err != nil || json.Unmarshal(data, &c) != nil {
 		return
 	}
 	if _, err = traffic.ParsePorts(c.Ports); err == nil {
 		a.ports = c.Ports
+	}
+	if c.ListWidth > 0 {
+		a.listWidth = clampListWidth(c.ListWidth)
 	}
 	if c.Appearance >= 0 && c.Appearance <= 2 {
 		a.appearance = c.Appearance
@@ -336,18 +354,14 @@ func (a *App) loadConfig() {
 		}
 	}
 }
-func (a *App) saveConfig() {
-	p := configPath()
+func (a *App) saveConfig(p string) {
 	if p == "" {
 		return
 	}
 	if os.MkdirAll(filepath.Dir(p), 0700) != nil {
 		return
 	}
-	b, _ := json.Marshal(struct {
-		Ports, Interface string
-		Appearance       int
-	}{a.ports, a.iface, a.appearance})
+	b, _ := json.Marshal(settings{Ports: a.ports, Interface: a.iface, Appearance: a.appearance, ListWidth: a.listWidth})
 	_ = os.WriteFile(p, b, 0600)
 }
 
